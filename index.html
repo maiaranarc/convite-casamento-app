@@ -13,9 +13,9 @@
     :root {
       --bg-page: #f6f3ee;
       --bg-card: #ffffff;
-      --primary: #5b6b54;      /* Verde oliva suave - altere aqui se desejar */
+      --primary: #5b6b54;
       --primary-dark: #45523f;
-      --accent: #b89b72;       /* Dourado fosco */
+      --accent: #b89b72;
       --text-main: #33302c;
       --text-muted: #756e65;
       --border: #e6dfd5;
@@ -65,6 +65,18 @@
       margin-bottom: 12px;
     }
 
+    .foto-casal {
+      width: 100%;
+      max-width: 340px;
+      height: 230px;
+      object-fit: cover;
+      object-position: center 20%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin: 10px auto 18px;
+      display: block;
+    }
+
     .nomes-noivos {
       font-family: 'Great Vibes', cursive;
       font-size: 3.3rem;
@@ -87,7 +99,7 @@
       width: 60px;
       height: 1px;
       background: var(--accent);
-      margin: 22px auto;
+      margin: 24px auto;
     }
 
     .info-evento {
@@ -140,21 +152,23 @@
       color: var(--text-muted);
     }
 
-    .btn-mapa {
+    .btn-outline {
       display: inline-block;
-      padding: 10px 20px;
+      padding: 11px 22px;
       border: 1px solid var(--primary);
       color: var(--primary);
+      background: transparent;
       text-decoration: none;
       border-radius: 30px;
+      font-family: 'Montserrat', sans-serif;
       font-size: 0.82rem;
       font-weight: 500;
       letter-spacing: 0.5px;
+      cursor: pointer;
       transition: all 0.2s;
-      margin-bottom: 8px;
     }
 
-    .btn-mapa:hover {
+    .btn-outline:hover {
       background: var(--primary);
       color: #fff;
     }
@@ -224,6 +238,30 @@
     }
 
     .lista-confirmados ul { margin: 8px 0 0; padding-left: 18px; }
+
+    .secao-presentes {
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 18px;
+      margin-top: 8px;
+    }
+
+    .secao-presentes h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.35rem;
+      color: var(--primary);
+      margin: 0 0 6px;
+      font-weight: 600;
+    }
+
+    .secao-presentes p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin: 0 0 16px;
+      line-height: 1.5;
+    }
+
     .erro { color: #9e3a38; background: #fdf3f3; padding: 18px; border-radius: 10px; font-size: 0.92rem; }
   </style>
 </head>
@@ -237,16 +275,17 @@
     const params = new URLSearchParams(window.location.search);
     const codigo = params.get("c")?.trim().toUpperCase();
 
-    // EDITE OS DADOS DO SEU CASAMENTO AQUI
     const DADOS_CASAMENTO = {
       noivos: "Maiara & Uilian",
+      fotoCasal: "foto-casal.jpg", // Nome exato do arquivo que você subiu no GitHub
       frase: "Com a bênção de Deus e de nossos pais, convidamos você para celebrar o início da nossa nova história.",
       dataTexto: "16 de Janeiro de 2027",
       horaTexto: "Às 19h30",
       localNome: "Espaço de Eventos",
       localCidade: "Porto Velho - RO",
       linkMaps: "https://maps.google.com/?q=Porto+Velho+RO",
-      dataIsoContagem: "2027-01-16T19:30:00-04:00"
+      dataIsoContagem: "2027-01-16T19:30:00-04:00",
+      linkListaPresentes: "https://lista.havan.com.br/Convidado/ItensListaPresente/972944"
     };
 
     function iniciarContagem() {
@@ -299,6 +338,7 @@
 
       let html = `
         <div class="tag-topo">Save the Date &bull; Nosso Casamento</div>
+        <img src="${DADOS_CASAMENTO.fotoCasal}" alt="${DADOS_CASAMENTO.noivos}" class="foto-casal" />
         <h1 class="nomes-noivos">${DADOS_CASAMENTO.noivos}</h1>
         <p class="frase">${DADOS_CASAMENTO.frase}</p>
 
@@ -313,7 +353,7 @@
           </div>
         </div>
 
-        <a href="${DADOS_CASAMENTO.linkMaps}" target="_blank" class="btn-mapa">Ver localização no mapa</a>
+        <a href="${DADOS_CASAMENTO.linkMaps}" target="_blank" class="btn-outline">Ver localização no mapa</a>
 
         <div class="countdown" id="countdown"></div>
         <div class="divisor"></div>
@@ -341,6 +381,15 @@
       } else {
         html += `<p style="margin-top:18px; color:var(--primary-dark); font-size:0.92rem;"><strong>Todas as vagas deste convite foram confirmadas. Esperamos vocês!</strong></p>`;
       }
+
+      html += `
+        <div class="divisor"></div>
+        <div class="secao-presentes">
+          <h3>Lista de Presentes</h3>
+          <p>Sua presença é o nosso maior presente. Caso deseje nos presentear, acesse nossa lista na Havan:</p>
+          <a href="${DADOS_CASAMENTO.linkListaPresentes}" target="_blank" rel="noopener noreferrer" class="btn-outline">Acessar Lista na Havan</a>
+        </div>
+      `;
 
       app.innerHTML = html;
       iniciarContagem();
