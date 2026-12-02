@@ -13,6 +13,8 @@
     :root {
       --bg-page: #f6f3ee;
       --bg-card: #ffffff;
+      --env-base: #efeae1;
+      --env-flap: #e5ddd0;
       --primary: #5b6b54;
       --primary-dark: #45523f;
       --accent: #b89b72;
@@ -22,6 +24,7 @@
     }
 
     * { box-sizing: border-box; }
+
     body {
       font-family: 'Montserrat', sans-serif;
       background-color: var(--bg-page);
@@ -33,9 +36,116 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      overflow-x: hidden;
     }
 
+    .scene {
+      max-width: 540px;
+      width: 100%;
+      perspective: 1200px;
+    }
+
+    /* ENVELOPE INTERATIVO */
+    .envelope-wrap {
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.3s ease, opacity 0.45s ease;
+    }
+
+    .envelope-wrap:hover {
+      transform: translateY(-4px);
+    }
+
+    .envelope {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: linear-gradient(165deg, #fbf9f5, var(--env-base));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 45px rgba(51, 48, 44, 0.1);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 28px 20px;
+      text-align: center;
+    }
+
+    .envelope::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(184, 155, 114, 0.35);
+      border-radius: 12px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 55%;
+      background: linear-gradient(180deg, var(--env-flap), var(--env-base));
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      border-bottom: 1px solid var(--border);
+      transform-origin: top center;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
+    }
+
+    .envelope-wrap.opening .envelope-flap {
+      transform: rotateX(165deg);
+    }
+
+    .envelope-seal {
+      position: relative;
+      z-index: 3;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Great Vibes', cursive;
+      font-size: 1.7rem;
+      border: 2px solid var(--accent);
+      box-shadow: 0 8px 22px rgba(51, 48, 44, 0.22);
+      margin-bottom: 14px;
+      transition: transform 0.3s ease;
+    }
+
+    .envelope-wrap:hover .envelope-seal {
+      transform: scale(1.05);
+    }
+
+    .envelope-hint {
+      position: relative;
+      z-index: 3;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .envelope-wrap.opening {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
+      position: absolute;
+      max-width: 540px;
+      width: calc(100% - 32px);
+    }
+
+    /* CARTA / CONVITE */
     .card {
+      display: none;
       background: var(--bg-card);
       max-width: 540px;
       width: 100%;
@@ -45,6 +155,22 @@
       border: 1px solid var(--border);
       text-align: center;
       position: relative;
+    }
+
+    .card.open {
+      display: block;
+      animation: unfoldLetter 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes unfoldLetter {
+      from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
 
     .card::before {
@@ -262,28 +388,77 @@
       line-height: 1.5;
     }
 
+    .btn-fechar-carta {
+      margin-top: 20px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
     .erro { color: #9e3a38; background: #fdf3f3; padding: 18px; border-radius: 10px; font-size: 0.92rem; }
   </style>
 </head>
 <body>
-  <div class="card" id="app">
-    <p>Carregando convite...</p>
+  <div class="scene">
+    <div class="envelope-wrap" id="envelope-wrap" role="button" tabindex="0" aria-label="Abrir carta do convite">
+      <div class="envelope">
+        <div class="envelope-flap"></div>
+        <div class="envelope-seal">M &amp; U</div>
+        <p class="envelope-hint">Toque para abrir sua carta</p>
+      </div>
+    </div>
+
+    <div class="card" id="app">
+      <p>Carregando convite...</p>
+    </div>
   </div>
 
   <script>
     const app = document.getElementById("app");
+    const envelopeWrap = document.getElementById("envelope-wrap");
     const params = new URLSearchParams(window.location.search);
     const codigo = params.get("c")?.trim().toUpperCase();
 
+    function abrirCarta() {
+      if (envelopeWrap.classList.contains("opening")) return;
+      envelopeWrap.classList.add("opening");
+      setTimeout(() => {
+        envelopeWrap.style.display = "none";
+        app.classList.add("open");
+      }, 420);
+    }
+
+    function fecharCarta() {
+      app.classList.remove("open");
+      envelopeWrap.style.display = "block";
+      requestAnimationFrame(() => {
+        envelopeWrap.classList.remove("opening");
+      });
+    }
+
+    envelopeWrap.addEventListener("click", abrirCarta);
+    envelopeWrap.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        abrirCarta();
+      }
+    });
+
     const DADOS_CASAMENTO = {
       noivos: "Maiara & Uilian",
-      fotoCasal: "foto-casal.jpg", // Nome exato do arquivo que você subiu no GitHub
+      fotoCasal: "foto-casal.jpeg",
       frase: "Com a bênção de Deus e de nossos pais, convidamos você para celebrar o início da nossa nova história.",
       dataTexto: "16 de Janeiro de 2027",
-      horaTexto: "Às 19h30",
-      localNome: "Espaço de Eventos",
-      localCidade: "Porto Velho - RO",
-      linkMaps: "https://maps.google.com/?q=Porto+Velho+RO",
+      horaTexto: "Às 19h00",
+      localNome: "Rua Joanópolis,2601",
+      localCidade: "Bairro Aeroclube - Porto Velho/RO",
+      linkMaps: "https://maps.app.goo.gl/m2wXqGaCVcEXArbc7",
       dataIsoContagem: "2027-01-16T19:30:00-04:00",
       linkListaPresentes: "https://lista.havan.com.br/Convidado/ItensListaPresente/972944"
     };
@@ -389,10 +564,16 @@
           <p>Sua presença é o nosso maior presente. Caso deseje nos presentear, acesse nossa lista na Havan:</p>
           <a href="${DADOS_CASAMENTO.linkListaPresentes}" target="_blank" rel="noopener noreferrer" class="btn-outline">Acessar Lista na Havan</a>
         </div>
+        <button type="button" class="btn-fechar-carta" id="btn-fechar-carta">Fechar envelope</button>
       `;
 
       app.innerHTML = html;
       iniciarContagem();
+
+      const btnFechar = document.getElementById("btn-fechar-carta");
+      if (btnFechar) {
+        btnFechar.addEventListener("click", fecharCarta);
+      }
 
       const form = document.getElementById("form-rsvp");
       if (form) {
