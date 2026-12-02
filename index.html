@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Convite de Casamento</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: 'Georgia', serif; background: #faf8f5; color: #3d3833; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .card { background: #fff; max-width: 520px; width: 100%; padding: 36px 28px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.06); text-align: center; border: 1px solid #ece6de; }
+    h1 { font-weight: normal; letter-spacing: 1px; margin-bottom: 6px; color: #5c4d3c; }
+    .sub { font-size: 0.95rem; color: #7a7067; margin-bottom: 24px; }
+    .badge { display: inline-block; background: #f3ede4; color: #5c4d3c; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; margin-bottom: 20px; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 12px; border: 1px solid #d8cfc4; border-radius: 8px; font-size: 1rem; }
+    button { width: 100%; padding: 14px; background: #6b5b49; color: #fff; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 8px; }
+    button:hover { background: #554839; }
+    button:disabled { background: #b8afa6; cursor: not-allowed; }
+    .lista-confirmados { text-align: left; background: #f7f4ef; padding: 16px; border-radius: 8px; margin-top: 16px; }
+    .erro { color: #a94442; background: #fdf2f2; padding: 16px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <p>Carregando convite...</p>
+  </div>
+
+  <script>
+    const app = document.getElementById("app");
+    const params = new URLSearchParams(window.location.search);
+    const codigo = params.get("c")?.trim().toUpperCase();
+
+    async function iniciar() {
+      if (!codigo) {
+        app.innerHTML = `<div class="erro"><strong>Link incompleto.</strong><br>Use o link individual enviado pelos noivos.</div>`;
+        return;
+      }
+
+      // 1. Buscar dados do convite pelo código
+      const { data: convite, error } = await supabaseClient
+        .from("convites")
+        .select("*")
+        .eq("codigo", codigo)
+        .single();
+
+      if (error || !convite) {
+        app.innerHTML = `<div class="erro"><strong>Convite não encontrado.</strong><br>Verifique se o código está correto.</div>`;
+        return;
+      }
+
+      // 2. Verificar se já existem confirmações registradas para este convite
+      const { data: confirmados } = await supabaseClient
+        .from("confirmacoes")
+        .select("*")
+        .eq("convite_id", convite.id);
+
+      const jaConfirmados = confirmados || [];
+      const vagasRestantes = convite.vagas_autorizadas - jaConfirmados.length;
+
+      let html = `
+        <h1>Nosso Casamento</h1>
+        <p class="sub">Olá, <strong>${convite.nome_familia}</strong>!</p>
+        <div class="badge">Vagas autorizadas: ${convite.vagas_autorizadas}</div>
+      `;
+
+      if (jaConfirmados.length > 0) {
+        html += `
+          <div class="lista-confirmados">
+            <strong>Presenças já confirmadas (${jaConfirmados.length}/${convite.vagas_autorizadas}):</strong>
+            <ul>${jaConfirmados.map(p => `<li>${p.nome_convidado}</li>`).join("")}</ul>
+          </div>
+        `;
+      }
+
+      if (vagasRestantes > 0) {
+        html += `<p style="font-size:0.9rem; color:#666;">Preencha o nome completo de quem vai comparecer (até ${vagasRestantes} ${vagasRestantes === 1 ? 'pessoa' : 'pessoas'}):</p>`;
+        html += `<form id="form-rsvp">`;
+        for (let i = 1; i <= vagasRestantes; i++) {
+          html += `<input type="text" name="convidado" placeholder="Nome completo do convidado ${jaConfirmados.length + i}" />`;
+        }
+        html += `<button type="submit" id="btn-enviar">Confirmar Presença</button></form>`;
+      } else {
+        html += `<p style="margin-top:16px; color:#4a6b48;"><strong>Todas as vagas deste convite foram preenchidas. Nos vemos lá!</strong></p>`;
+      }
+
+      app.innerHTML = html;
+
+      const form = document.getElementById("form-rsvp");
+      if (form) {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = document.getElementById("btn-enviar");
+          const inputs = [...form.querySelectorAll('input[name="convidado"]')];
+          const nomes = inputs.map(i => i.value.trim()).filter(n => n.length > 0);
+
+          if (nomes.length === 0) {
+            alert("Digite pelo menos um nome para confirmar.");
+            return;
+          }
+          if (nomes.length > vagasRestantes) {
+            alert("Limite de vagas excedido.");
+            return;
+          }
+
+          btn.disabled = true;
+          btn.textContent = "Salvando...";
+
+          const registros = nomes.map(nome => ({
+            convite_id: convite.id,
+            nome_convidado: nome
+          }));
+
+          const { error: insertError } = await supabaseClient
+            .from("confirmacoes")
+            .insert(registros);
+
+          if (insertError) {
+            alert("Erro ao salvar confirmação: " + insertError.message);
+            btn.disabled = false;
+            btn.textContent = "Confirmar Presença";
+          } else {
+            iniciar();
+          }
+        });
+      }
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
