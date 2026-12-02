@@ -76,7 +76,7 @@
       const totalConfirmados = lista.reduce((acc, c) => acc + (c.confirmacoes?.length || 0), 0);
       const vagasDisponiveisEvento = LIMITE_EVENTO - totalConfirmados;
 
-      const baseUrl = window.location.origin + window.location.pathname.replace("admin.html", "");
+      const baseUrl = window.location.origin + "/";
 
       root.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
