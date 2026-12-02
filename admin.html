@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Administrativo - Casamento</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f4f6; color: #222; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .box { background: #fff; padding: 24px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat { background: #fff; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .stat h2 { margin: 0; font-size: 2rem; color: #5c4d3c; }
+    .stat p { margin: 4px 0 0; color: #666; font-size: 0.9rem; }
+    input, button { padding: 10px 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 0.95rem; }
+    button { background: #5c4d3c; color: #fff; border: none; cursor: pointer; }
+    button:hover { background: #463a2d; }
+    button.sec { background: #e5e7eb; color: #222; }
+    button.del { background: #dc2626; font-size: 0.8rem; padding: 6px 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+    .form-inline { display: flex; flex-wrap: wrap; gap: 10px; }
+    .form-inline input[type="text"] { flex: 2; min-width: 200px; }
+    .form-inline input[type="number"] { width: 90px; }
+  </style>
+</head>
+<body>
+  <div class="container" id="root">Carregando...</div>
+
+  <script>
+    const root = document.getElementById("root");
+    // Ajuste aqui se o limite máximo do seu evento for fixo (ex: 150) ou deixe dinâmico pelas vagas criadas
+    const LIMITE_EVENTO = 150; 
+
+    function gerarCodigoAleatorio() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let res = "";
+      for (let i = 0; i < 6; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
+      return res;
+    }
+
+    async function render() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+
+      if (!session) {
+        root.innerHTML = `
+          <div class="box" style="max-width:400px; margin:60px auto;">
+            <h2>Acesso Administrativo</h2>
+            <form id="login-form" style="display:flex; flex-direction:column; gap:12px;">
+              <input type="email" id="email" placeholder="Seu e-mail" required />
+              <input type="password" id="senha" placeholder="Sua senha" required />
+              <button type="submit">Entrar</button>
+            </form>
+          </div>
+        `;
+        document.getElementById("login-form").onsubmit = async (e) => {
+          e.preventDefault();
+          const email = document.getElementById("email").value;
+          const password = document.getElementById("senha").value;
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) alert("Erro no login: " + error.message);
+          else render();
+        };
+        return;
+      }
+
+      const { data: convites } = await supabaseClient
+        .from("convites")
+        .select("*, confirmacoes(*)")
+        .order("criado_em", { ascending: false });
+
+      const lista = convites || [];
+      const totalVagasDistribuidas = lista.reduce((acc, c) => acc + c.vagas_autorizadas, 0);
+      const totalConfirmados = lista.reduce((acc, c) => acc + (c.confirmacoes?.length || 0), 0);
+      const vagasDisponiveisEvento = LIMITE_EVENTO - totalConfirmados;
+
+      const baseUrl = window.location.origin + window.location.pathname.replace("admin.html", "");
+
+      root.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <h1>Painel do Casamento</h1>
+          <button class="sec" onclick="sair()">Sair</button>
+        </div>
+
+        <div class="grid-stats">
+          <div class="stat"><h2>${totalConfirmados}</h2><p>Pessoas Confirmadas</p></div>
+          <div class="stat"><h2>${totalVagasDistribuidas}</h2><p>Vagas Distribuídas em Convites</p></div>
+          <div class="stat"><h2>${vagasDisponiveisEvento}</h2><p>Vagas Restantes (Meta ${LIMITE_EVENTO})</p></div>
+        </div>
+
+        <div class="box">
+          <h3>Gerar Novo Convite Individual</h3>
+          <form id="novo-convite" class="form-inline">
+            <input type="text" id="familia" placeholder="Nome do convidado ou família (ex: Tia Maria e Família)" required />
+            <input type="number" id="vagas" min="1" max="20" value="2" title="Número de vagas" required />
+            <button type="submit">Gerar Código e Link</button>
+          </form>
+        </div>
+
+        <div class="box" style="overflow-x:auto;">
+          <h3>Convites e Confirmações</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Família / Convidado</th>
+                <th>Código</th>
+                <th>Vagas</th>
+                <th>Confirmados</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${lista.map(c => {
+                const link = `${baseUrl}?c=${c.codigo}`;
+                const nomes = (c.confirmacoes || []).map(p => p.nome_convidado).join(", ") || "—";
+                return `
+                  <tr>
+                    <td><strong>${c.nome_familia}</strong></td>
+                    <td><code>${c.codigo}</code></td>
+                    <td>${c.confirmacoes?.length || 0} / ${c.vagas_autorizadas}</td>
+                    <td>${nomes}</td>
+                    <td style="display:flex; gap:6px;">
+                      <button class="sec" onclick="copiarLink('${link}', '${c.nome_familia}')">Copiar Link</button>
+                      <button class="del" onclick="apagarConvite('${c.id}')">Excluir</button>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById("novo-convite").onsubmit = async (e) => {
+        e.preventDefault();
+        const nome_familia = document.getElementById("familia").value.trim();
+        const vagas_autorizadas = parseInt(document.getElementById("vagas").value, 10);
+        const codigo = gerarCodigoAleatorio();
+
+        const { error } = await supabaseClient
+          .from("convites")
+          .insert([{ codigo, nome_familia, vagas_autorizadas }]);
+
+        if (error) alert("Erro ao criar convite: " + error.message);
+        else render();
+      };
+    }
+
+    window.copiarLink = (link, familia) => {
+      const msg = `Olá, ${familia}! Preparamos um convite especial para o nosso casamento. Acesse seu link individual para confirmar presença: ${link}`;
+      navigator.clipboard.writeText(msg);
+      alert("Mensagem com link individual copiada para colar no WhatsApp!");
+    };
+
+    window.apagarConvite = async (id) => {
+      if (!confirm("Tem certeza que deseja excluir este convite e suas confirmações?")) return;
+      await supabaseClient.from("convites").delete().eq("id", id);
+      render();
+    };
+
+    window.sair = async () => {
+      await supabaseClient.auth.signOut();
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
